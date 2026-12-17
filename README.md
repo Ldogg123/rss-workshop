@@ -53,6 +53,8 @@ Open [localhost:8080](http://localhost:8080) and sign in. Use `sudo docker` if y
 4. Choose **Preview items** to see exactly what a reader will receive, then save.
 5. Copy the RSS or Atom URL into your reader.
 
+To check whether the page advertises RSS or Atom, choose **Find feeds** under **Page URL**. Selecting a result fills in the draft for preview.
+
 Already have a feed for the site? Choose **Source → RSS or Atom feed** instead of selecting elements, and the feed supplies every field: see [feed sources](docs/feed-sources.md).
 
 To build another feed from the same site, such as a different section, or to try other selectors without touching a working feed, choose **Duplicate** on its card. The editor opens a copy with every setting and the same library filters; nothing is saved until you save it, and the copy gets its own reader links.

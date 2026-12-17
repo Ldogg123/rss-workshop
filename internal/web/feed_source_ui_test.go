@@ -76,6 +76,16 @@ func testFeedSourceUI(t *testing.T, tab context.Context, s *store.Store) {
 		chromedp.Click("#new-feed"), chromedp.WaitVisible("#editor"))
 	check(`form.elements.source.value==='page'&&!form.elements.source.disabled&&!document.querySelector('#page-selectors').hidden&&form.elements.items.required&&form.elements.title_selector.required&&document.querySelector('#url-label').textContent==='Page URL'&&document.querySelector('#full-feed-hint').hidden`,
 		"a new feed does not start as a web page")
+	// A discovery choice fills the draft without submitting it. Start
+	// another draft to verify that results do not survive an editor reset.
+	must(chromedp.SendKeys(`#recipe-form input[name="url"]`, "https://example.com/discovery"),
+		chromedp.Click("#discover-button"), chromedp.WaitVisible("#discover-results button"),
+		clickQuery("#discover-results button"))
+	check(`form.elements.url.value==='https://example.com/feed.xml'&&form.elements.title.value==='Fixture news'&&form.elements.source.value==='feed'&&document.querySelector('#discovery').hidden&&readForm().recipe.type==='feed'`,
+		"choosing a discovered feed did not populate the draft")
+	must(chromedp.Click("#close-editor"), chromedp.Click("#new-feed"), chromedp.WaitVisible("#editor"))
+	check(`!document.querySelector('#discovery').hidden&&!document.querySelector('#discover-results').childElementCount&&form.elements.url.value===''`,
+		"discovery leaked into another draft")
 	// Values typed for a web page stay in the hidden fields but are not sent.
 	must(chromedp.SendKeys(`#recipe-form [name="items"]`, ".card"), choose("mode", "browser"), choose("type", "xpath"),
 		chromedp.Evaluate(`document.querySelector('#content-cleanup').open=true`, nil))

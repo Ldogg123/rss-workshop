@@ -44,7 +44,10 @@ func testBrowserFixture(t *testing.T, body, card string) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	f := &fixtureFetcher{body: []byte(body), pages: map[string][]byte{feedSourceURL: []byte(feedSourceFixture)}}
+	f := &fixtureFetcher{body: []byte(body), pages: map[string][]byte{
+		feedSourceURL:                   []byte(feedSourceFixture),
+		"https://example.com/discovery": []byte(`<head><link rel="alternate" type="application/rss+xml" title="Fixture news" href="/feed.xml"></head>`),
+	}}
 	jobs := scheduler.New(s, f, 2, time.Second)
 	solver := &fixtureSolver{&fixtureFetcher{body: []byte(body)}}
 	jobs.FlareSolverr = solver

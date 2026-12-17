@@ -106,6 +106,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /api/feeds/{id}/runs", a.protect(a.runs))
 	mux.HandleFunc("POST /api/feeds/{id}/rotate-token", a.protect(a.rotateToken))
 	mux.HandleFunc("POST /api/preview", a.protect(a.preview))
+	mux.HandleFunc("POST /api/discover", a.protect(a.discover))
 	mux.HandleFunc("GET /api/filters", a.protect(a.listFilters))
 	mux.HandleFunc("POST /api/filters", a.protect(a.saveFilter))
 	mux.HandleFunc("PUT /api/filters/{id}", a.protect(a.saveFilter))
