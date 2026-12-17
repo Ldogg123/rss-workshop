@@ -205,7 +205,7 @@ const (
 // saves on the store's single connection.
 func (s *Store) articleBodiesChanged(ctx context.Context, tx *sql.Tx, f model.Feed, expected *int) (bodyClear, error) {
 	query := "SELECT recipe,version FROM feeds WHERE id=?"
-	if s.postgres {
+	if s.postgres && expected != nil {
 		query += " FOR UPDATE"
 	}
 	var raw string
