@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Build the server and both images with Go 1.27.5 for its standard library security fixes.
 - When an entire batch of article requests fails, a static or Auto feed can now reach later stories on an unchanged list. Conditional requests resume once the backlog drains.
 - Saving an outdated editor now returns HTTP 409 and keeps the draft open. Pausing or resuming a feed from its card still works while editing.
 - RSS and Atom readers receive HTTP 503 with a retry delay when the database cannot serve a feed. Unknown or revoked links still return HTTP 404.
