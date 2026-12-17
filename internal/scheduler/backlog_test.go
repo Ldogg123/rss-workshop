@@ -142,8 +142,8 @@ func TestArticleBacklogDrainsBehindConditionalRequests(t *testing.T) {
 }
 
 // An article that keeps failing stays without a body. That must not keep the
-// list request unconditional: only a refresh that left stories unqueued and
-// stored a body continues the backlog.
+// list request unconditional: a failed first attempt advances the queue,
+// but a round of retries that adds no bodies ends the backlog.
 func TestFailingArticlesDoNotKeepListRequestsUnconditional(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -151,8 +151,9 @@ func TestFailingArticlesDoNotKeepListRequestsUnconditional(t *testing.T) {
 		failing []int
 		rounds  []round
 	}{
+		// Two successful batches leave the original ten due for one retry.
 		{"first batch fails", 30, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
-			[]round{{0, unconditional}, {10, unconditional}, {20, unconditional}, {20, conditional}}},
+			[]round{{0, unconditional}, {10, unconditional}, {20, unconditional}, {20, unconditional}, {20, conditional}}},
 		// Every other article was fetched, so nothing was left unqueued.
 		{"one failing article", 3, []int{2}, []round{{2, unconditional}, {2, conditional}, {2, conditional}}},
 		// Ten bodies, then a failed batch. Reach the final five before
