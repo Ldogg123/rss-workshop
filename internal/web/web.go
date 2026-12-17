@@ -177,9 +177,8 @@ const maxRequestBytes = 64 << 10
 // Each ID is 48 hex characters, quoted and comma-separated.
 const maxFilterIDsBytes = len(`,"filter_ids":[]`) + store.MaxFiltersPerFeed*(48+3)
 
-// maxLoadedEnabledBytes is the room for the editor's loaded_enabled field,
-// which validate() does not count for the same reason.
-const maxLoadedEnabledBytes = len(`,"loaded_enabled":false`)
+// Allow the editor's original state in addition to a full-size recipe.
+const maxEditorStateBytes = len(`,"loaded_enabled":false,"loaded_version":9223372036854775807`)
 
 func decode(w http.ResponseWriter, r *http.Request, v any) error {
 	return decodeWithin(w, r, v, maxRequestBytes)
@@ -389,8 +388,8 @@ func validate(f model.Feed) error {
 // has to pass (extract.ValidateNew), which validate leaves out because
 // imports and library filter edits use it for recipes nobody is editing. The
 // stored recipe is read only when the submitted one has such a selector, and
-// outside the save's transaction: an edit saved in between can at worst let
-// this one keep a selector the other replaced, as a stale editor always could.
+// outside the transaction. The editor's version check guards against a
+// concurrent change before the save. Legacy clients omit that check.
 func (a *App) validateNew(ctx context.Context, f model.Feed) error {
 	e := extract.ValidateNew(f.Recipe, nil)
 	if e == nil {
@@ -420,8 +419,9 @@ func (a *App) save(w http.ResponseWriter, r *http.Request) {
 		// which a card's Pause or Resume may have changed since. Clients that
 		// omit it, older ones included, set enabled as sent.
 		LoadedEnabled *bool `json:"loaded_enabled"`
+		LoadedVersion *int  `json:"loaded_version"`
 	}
-	if e := decodeWithin(w, r, &in, maxRequestBytes+maxFilterIDsBytes+maxLoadedEnabledBytes); e != nil {
+	if e := decodeWithin(w, r, &in, maxRequestBytes+maxFilterIDsBytes+maxEditorStateBytes); e != nil {
 		failure(w, 400, e)
 		return
 	}
@@ -437,7 +437,11 @@ func (a *App) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	keep := f.ID != "" && in.LoadedEnabled != nil && *in.LoadedEnabled == f.Enabled
-	id, e := a.Store.SaveWithOptions(r.Context(), f, store.SaveOptions{ApplyFiltersToHistory: in.ApplyFiltersToHistory, Validate: validate, KeepEnabled: keep})
+	id, e := a.Store.SaveWithOptions(r.Context(), f, store.SaveOptions{ApplyFiltersToHistory: in.ApplyFiltersToHistory, Validate: validate, KeepEnabled: keep, ExpectedVersion: in.LoadedVersion})
+	if errors.Is(e, store.ErrStale) {
+		failure(w, http.StatusConflict, errors.New("this feed changed while you were editing it. Copy your changes, then reload and reopen the feed before saving"))
+		return
+	}
 	if e != nil {
 		a.saveFailure(w, r, e, in.ApplyFiltersToHistory, "could not save feed")
 		return
@@ -545,6 +549,14 @@ func (a *App) preview(w http.ResponseWriter, r *http.Request) {
 	}
 	reply(w, 200, p)
 }
+
+// A failed lookup cannot establish that a subscription no longer exists.
+// Database errors may include sensitive details and must stay out of the body.
+func readerUnavailable(w http.ResponseWriter) {
+	w.Header().Set("Retry-After", "60")
+	http.Error(w, "Feed temporarily unavailable", http.StatusServiceUnavailable)
+}
+
 func (a *App) rss(w http.ResponseWriter, r *http.Request) {
 	path := r.PathValue("id")
 	atom := strings.HasSuffix(path, ".atom")
@@ -553,8 +565,12 @@ func (a *App) rss(w http.ResponseWriter, r *http.Request) {
 		id = strings.TrimSuffix(path, ".atom")
 	}
 	f, e := a.Store.GetByToken(r.Context(), id)
-	if e != nil {
+	if errors.Is(e, sql.ErrNoRows) {
 		http.NotFound(w, r)
+		return
+	}
+	if e != nil {
+		readerUnavailable(w)
 		return
 	}
 	id = f.ID
@@ -565,7 +581,7 @@ func (a *App) rss(w http.ResponseWriter, r *http.Request) {
 	}
 	items, e := a.Store.Items(r.Context(), id)
 	if e != nil {
-		http.Error(w, "could not read feed", 500)
+		readerUnavailable(w)
 		return
 	}
 	var b []byte

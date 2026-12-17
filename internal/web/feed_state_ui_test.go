@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -91,8 +92,8 @@ func testFeedStateUI(t *testing.T, tab context.Context, s *store.Store, fetcher 
 	// Saving the editor without touching its checkbox keeps the pause.
 	must(chromedp.SetValue(`#recipe-form input[name="title"]`, "Card state, edited"), chromedp.Click(`#recipe-form button[type="submit"]`),
 		chromedp.Poll(`document.querySelector('#editor').hidden&&`+listed+`?.title==='Card state, edited'`, nil))
-	check(`(()=>{const r=`+writes+`.at(-1);return r.method==='PUT'&&r.body.enabled===true&&r.body.loaded_enabled===true})()`,
-		"the editor did not send the enabled value it opened with")
+	check(`(()=>{const r=`+writes+`.at(-1);return r.method==='PUT'&&r.body.enabled===true&&r.body.loaded_enabled===true&&r.body.loaded_version===`+strconv.Itoa(saved.Version)+`})()`,
+		"the editor did not send the enabled value and version it opened with")
 	if edited, err := s.Get(ctx, id); err != nil || edited.Enabled || edited.Title != "Card state, edited" {
 		t.Fatalf("an editor left open undid a pause: enabled=%v title=%q, %v", edited.Enabled, edited.Title, err)
 	}

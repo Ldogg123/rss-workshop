@@ -5,7 +5,7 @@ let csrf = '', feeds = [], polling;
 // The enabled value the open editor loaded. Saving sends it back, so a feed
 // paused or resumed from its card meanwhile keeps that state unless the
 // operator changed the checkbox.
-let loadedEnabled = null;
+let loadedEnabled = null, loadedVersion = null;
 const form = $('#recipe-form');
 function notice(text, success=false) { const n=$('#notice'); n.textContent=text; n.classList.toggle('success',success); n.hidden=!text; }
 async function api(path, method='GET', data, signal) {
@@ -157,7 +157,7 @@ let copiedFilterIDs=null;
 // saved stories, because it has none.
 function openEditor(f,copy=false){
  const editing=!!f&&!copy;
- form.reset();$('#preview').replaceChildren();$('#editor-title').textContent=copy?'Duplicate feed':editing?'Edit feed':'New feed';form.elements.id.value=editing?f.id:'';loadedEnabled=editing?f.enabled:null;
+ form.reset();$('#preview').replaceChildren();$('#editor-title').textContent=copy?'Duplicate feed':editing?'Edit feed':'New feed';form.elements.id.value=editing?f.id:'';loadedEnabled=editing?f.enabled:null;loadedVersion=editing?f.version:null;
  copiedFilterIDs=copy?[...(f.filter_ids||[])]:null;$('#duplicate-hint').hidden=!copy;
  if(f){form.elements.mode.value=f.recipe.mode||"static";form.elements.wait_selector.value=f.recipe.wait_selector||"";form.elements.settle_ms.value=f.recipe.settle_ms||0;form.elements.title.value=copy?copyTitle(f.title):f.title;form.elements.url.value=f.url;form.elements.type.value=f.recipe.type;form.elements.items.value=f.recipe.items;form.elements.interval.value=f.interval/60;form.elements.enabled.checked=!copy&&f.enabled;for(const k of ['title','link','content','image','date']){form.elements[k+'_selector'].value=f.recipe[k].selector;form.elements[k+'_attr'].value=f.recipe[k].attr;}form.elements.date_layout.value=f.recipe.date_layout;form.elements.timezone.value=f.recipe.timezone;
   const full=f.recipe.full_content;form.elements.full_selector.value=full?.selector||'';form.elements.full_attr.value=full?.attr||'';form.elements.full_browser.checked=!!full?.browser;form.elements.user_agent.value=f.recipe.user_agent||'';form.elements.accept_language.value=f.recipe.accept_language||'';form.elements.quiet_days.value=String(f.recipe.quiet_days||0);form.elements.cleanup.value=(f.recipe.remove||[]).join('\n');}
@@ -236,7 +236,7 @@ $('#new-feed').onclick=$('#empty-new').onclick=()=>openEditor();$('#close-editor
 form.elements.full_selector.oninput=fullContentSummary;form.elements.cleanup.oninput=cleanupSummary;
 form.elements.source.onchange=renderSource;
 form.elements.user_agent.oninput=form.elements.accept_language.oninput=requestSummary;
-form.onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{const id=form.elements.id.value,data=readForm();if(id){data.apply_filters_to_history=$('#apply-filters-to-history').checked;if(typeof loadedEnabled==='boolean')data.loaded_enabled=loadedEnabled;}await api(id?`/feeds/${id}`:'/feeds',id?'PUT':'POST',data);$('#editor').hidden=true;notice('Feed saved. Enabled feeds refresh in the background.',true);await load();});};
+form.onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{const id=form.elements.id.value,data=readForm();if(id){data.apply_filters_to_history=$('#apply-filters-to-history').checked;if(typeof loadedEnabled==='boolean')data.loaded_enabled=loadedEnabled;data.loaded_version=loadedVersion;}await api(id?`/feeds/${id}`:'/feeds',id?'PUT':'POST',data);$('#editor').hidden=true;notice('Feed saved. Enabled feeds refresh in the background.',true);await load();});};
 $('#preview-button').onclick=()=>{if(!form.reportValidity())return;busy($('#preview-button'),async()=>{
  const p=$('#preview');p.replaceChildren(node('p','Fetching and extracting…','hint'));
  try{

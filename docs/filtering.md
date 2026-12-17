@@ -78,6 +78,8 @@ A recipe file cannot refer to another server's library, so an exported recipe ca
 
 Groups use `op: "all"` or `"any"` with a nonempty `rules` array. Conditions use `"contains_any"` or `"contains_all"`, one `field` (`"title"`, `"description"`, or `"link"`), and a nonempty `keywords` array. Do not combine group and condition fields on the same node. Empty include/exclude sides are omitted.
 
+On an edit, the dashboard sends the version from the open editor as `loaded_version`. If another save has changed the version, the server returns HTTP 409 and leaves the feed and saved history untouched. Copy your edits before reloading. API clients can opt into the same check by passing the `version` from the feed listing as `loaded_version`.
+
 The authenticated feed-save API accepts a top-level `apply_filters_to_history: true` for the optional history cleanup. It defaults to false and is not part of the recipe or export. The usual Origin and CSRF protections apply. Database schema 3 prevents older app versions from reopening the database and ignoring its filters, and schema 5 does the same for library filters; follow the [upgrade guidance](operations.md#upgrades) before switching versions.
 
 Feed saves and previews also accept a top-level `filter_ids` array naming library filters in order. Omitting it keeps a saved feed's current library filters, so older clients, including ones that pause or resume a feed by saving it, do not unlink them; an empty array removes them all. Pausing or resuming from a feed card uses [its own request](operations.md#pausing-and-resuming), which never changes a feed's filters. Feed listings return `filter_ids` for every feed.
