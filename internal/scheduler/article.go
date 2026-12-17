@@ -36,12 +36,13 @@ const (
 // articleRun is what one round of article fetching did.
 type articleRun struct {
 	warnings []string
-	// fetched holds the keys of the stories this round gave a body.
-	fetched []string
 	// left holds the keys of listed stories without a stored body that this
 	// round did not queue, because of MaxArticlesPerRun or the deadline. A
 	// story handed to a worker after the deadline was not queued in time.
 	left []string
+	// freshLeft is the never-tried prefix of left. Only a first attempt
+	// that failed can extend draining without gaining a stored body.
+	freshLeft int
 	// listed holds the keys of the listed stories with a link, and had how
 	// many of them known showed with a body before this round.
 	listed []string
@@ -189,9 +190,6 @@ func (s *Scheduler) fetchArticles(ctx context.Context, f model.Feed, items []mod
 					run.warnings = append(run.warnings, fmt.Sprintf("Article %q: %s", items[i].Title, err))
 				} else {
 					items[i].FullHTML = body
-					if body != "" {
-						run.fetched = append(run.fetched, items[i].Key)
-					}
 				}
 				if queued, ok := tries[i]; ok && live {
 					outcome := articleDeferred
@@ -226,6 +224,7 @@ func (s *Scheduler) fetchArticles(ctx context.Context, f model.Feed, items []mod
 	wg.Wait()
 	// Stories without a body lead the queue, so those it did not reach are
 	// the backlog a later refresh has to fetch.
+	run.freshLeft = max(0, len(fresh)-queued)
 	for _, i := range missing[min(queued, len(missing)):] {
 		run.left = append(run.left, items[i].Key)
 	}

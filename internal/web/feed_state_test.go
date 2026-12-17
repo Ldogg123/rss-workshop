@@ -371,3 +371,32 @@ func TestRefreshAndLinkResetReportDatabaseFailures(t *testing.T) {
 		}
 	}
 }
+
+func TestEditorRejectsStaleSave(t *testing.T) {
+	h := newPortabilityHarness(t)
+	s := h.app.Store
+	id, err := s.Save(t.Context(), model.Feed{Title: "Original", URL: "https://example.com/news", Interval: 3600, Recipe: feedStateRecipe(".body")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := s.Get(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := func(title string) *httptest.ResponseRecorder {
+		f.Title = title
+		return h.request("PUT", "/api/feeds/"+id, jsonBody(t, struct {
+			model.Feed
+			LoadedVersion int `json:"loaded_version"`
+		}{f, f.Version}))
+	}
+	if w := save("First tab"); w.Code != http.StatusOK {
+		t.Fatalf("first save = %d %s", w.Code, w.Body.String())
+	}
+	if w := save("Stale tab"); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "reload") {
+		t.Fatalf("stale save = %d %s", w.Code, w.Body.String())
+	}
+	if got, err := s.Get(t.Context(), id); err != nil || got.Title != "First tab" || got.Version != f.Version+1 {
+		t.Fatalf("stored title %q version %d, error %v", got.Title, got.Version, err)
+	}
+}

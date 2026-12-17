@@ -232,3 +232,24 @@ func TestSchemaFiveUpgradePublishesTheSameOutput(t *testing.T) {
 		t.Fatalf("Atom changed at the first refresh after upgrading:\n%s\n%s", atom.body, after.body)
 	}
 }
+
+func TestReaderDistinguishesMissingFeedFromFailedLookup(t *testing.T) {
+	s, err := openTestStore(t, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := readerApp(t, s, "dev")
+	if got := readFeed(t, h, "/feeds/missing.xml", nil); got.code != http.StatusNotFound {
+		t.Fatalf("missing subscription = %d", got.code)
+	}
+	if err := s.DB.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{".xml", ".atom"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/feeds/token"+suffix, nil))
+		if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") != "60" || w.Body.String() != "Feed temporarily unavailable\n" {
+			t.Fatalf("failed lookup %s = %d %v %q", suffix, w.Code, w.Header(), w.Body.String())
+		}
+	}
+}

@@ -619,11 +619,9 @@ func TestAnArticleThatComesBackEmptyIsBackedOff(t *testing.T) {
 	}
 }
 
-// Behind a source that answers 304, a round of failed articles is followed by
-// conditional requests, as before. When the list page changes, the stories
-// never tried are reached at once, and the failed ones, which the next
-// refresh would not try either, do not count as a backlog.
-func TestAListChangeReachesTheStoriesBehindFailedArticles(t *testing.T) {
+// Reach the remaining stories before the list changes, then resume
+// conditional requests even though the first ten are still failing.
+func TestUnchangedListReachesTheStoriesBehindFailedArticles(t *testing.T) {
 	s, err := openTestStore(t, 100)
 	if err != nil {
 		t.Fatal(err)
@@ -638,8 +636,8 @@ func TestAListChangeReachesTheStoriesBehindFailedArticles(t *testing.T) {
 	refreshOnce(t, jobs, f.ID)
 	ageStories(t, s)
 	refreshOnce(t, jobs, f.ID)
-	if got := storedBodies(t, s, f.ID); len(got) != 0 {
-		t.Fatalf("stored bodies for %v behind a 304", got)
+	if got := storedBodies(t, s, f.ID); len(got) != 5 || !got["Story 11"] {
+		t.Fatalf("stored bodies for %v, want stories 11 to 15", got)
 	}
 	site.set(func() {
 		site.list = `<article><h2>Story 16</h2><a href="https://example.com/a16">l</a><p>teaser 16</p></article>` + listPage(15)
@@ -652,7 +650,7 @@ func TestAListChangeReachesTheStoriesBehindFailedArticles(t *testing.T) {
 	site.requested(t, 1, 1, 16)
 	refreshOnce(t, jobs, f.ID)
 	site.set(func() {
-		if want := []string{"", `"v1"`, `"v1"`, `"v2"`}; !slices.Equal(site.sent, want) {
+		if want := []string{"", "", `"v1"`, `"v2"`}; !slices.Equal(site.sent, want) {
 			t.Fatalf("list requests sent the validators %q, want %q", site.sent, want)
 		}
 	})

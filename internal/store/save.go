@@ -14,6 +14,8 @@ import (
 )
 
 type SaveOptions struct {
+	// ExpectedVersion guards editor saves. Older API clients omit it.
+	ExpectedVersion *int
 	// ApplyFiltersToHistory removes saved nonmatches when editing a feed, or
 	// from every feed using an edited library filter. The option applies only
 	// to this save and is never persisted in its recipe.
@@ -100,7 +102,7 @@ func (s *Store) SaveWithOptions(ctx context.Context, f model.Feed, options SaveO
 		// description in place if the operator turned the feature off. The same
 		// read of the stored recipe refuses a switch between a web page and a
 		// feed source, before anything is written.
-		cleared, err := s.articleBodiesChanged(ctx, tx, f)
+		cleared, err := s.articleBodiesChanged(ctx, tx, f, options.ExpectedVersion)
 		if err != nil {
 			return "", err
 		}
@@ -198,15 +200,21 @@ const (
 //
 // This is the save's one read of the stored recipe, so it also refuses a
 // recipe that switches the feed between a web page and a feed source, with
-// ErrSourceSwitch. No save changes which of the two a feed is, so reading it
-// before the feed row is locked cannot miss a concurrent edit.
-func (s *Store) articleBodiesChanged(ctx context.Context, tx *sql.Tx, f model.Feed) (bodyClear, error) {
+// ErrSourceSwitch. Lock the recipe through the update on PostgreSQL so
+// concurrent editors cannot both pass the version check. SQLite serializes
+// saves on the store's single connection.
+func (s *Store) articleBodiesChanged(ctx context.Context, tx *sql.Tx, f model.Feed, expected *int) (bodyClear, error) {
+	query := "SELECT recipe,version FROM feeds WHERE id=?"
+	if s.postgres {
+		query += " FOR UPDATE"
+	}
 	var raw string
-	if err := tx.QueryRowContext(ctx, s.bind("SELECT recipe FROM feeds WHERE id=?"), f.ID).Scan(&raw); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return keepBodies, nil
-		}
+	var version int
+	if err := tx.QueryRowContext(ctx, s.bind(query), f.ID).Scan(&raw, &version); err != nil {
 		return keepBodies, err
+	}
+	if expected != nil && version != *expected {
+		return keepBodies, ErrStale
 	}
 	var stored model.Recipe
 	if err := json.Unmarshal([]byte(raw), &stored); err != nil {

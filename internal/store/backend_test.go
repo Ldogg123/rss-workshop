@@ -321,3 +321,40 @@ func TestPostgresInitializationDoesNotAdoptExistingTables(t *testing.T) {
 		t.Fatal("failed initialization committed a version table", err)
 	}
 }
+
+func TestConcurrentEditorsOnlyOneSaveWins(t *testing.T) {
+	ctx := t.Context()
+	s, err := testStoreOpener(t, 10)()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.DB.Close()
+	id, err := s.Save(ctx, model.Feed{Title: "Original", URL: "https://example.com/news", Interval: 3600,
+		Recipe: model.Recipe{Type: "css", Items: "article", Title: model.Field{Selector: "h2"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := s.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, title := range []string{"First", "Second"} {
+		go func() {
+			edit := original
+			edit.Title = title
+			<-start
+			_, err := s.SaveWithOptions(ctx, edit, SaveOptions{ExpectedVersion: &original.Version})
+			results <- err
+		}()
+	}
+	close(start)
+	first, second := <-results, <-results
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || !errors.Is(second, ErrStale) {
+		t.Fatalf("wanted one save and one conflict, got %v and %v", first, second)
+	}
+}

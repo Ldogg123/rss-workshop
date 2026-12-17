@@ -151,11 +151,14 @@ func TestFailingArticlesDoNotKeepListRequestsUnconditional(t *testing.T) {
 		failing []int
 		rounds  []round
 	}{
+		{"first batch fails", 30, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10},
+			[]round{{0, unconditional}, {10, unconditional}, {20, unconditional}, {20, conditional}}},
 		// Every other article was fetched, so nothing was left unqueued.
 		{"one failing article", 3, []int{2}, []round{{2, unconditional}, {2, conditional}, {2, conditional}}},
-		// Ten bodies, then a refresh that queued only failures.
+		// Ten bodies, then a failed batch. Reach the final five before
+		// resuming validators even when all five also fail.
 		{"fifteen failing articles", 25, []int{11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25},
-			[]round{{10, unconditional}, {10, unconditional}, {10, conditional}, {10, conditional}}},
+			[]round{{10, unconditional}, {10, unconditional}, {10, unconditional}, {10, conditional}, {10, conditional}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, err := openTestStore(t, 100)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- When an entire batch of article requests fails, a static or Auto feed can now reach later stories on an unchanged list. Conditional requests resume once the backlog drains.
+- Saving an outdated editor now returns HTTP 409 and keeps the draft open. Pausing or resuming a feed from its card still works while editing.
+- RSS and Atom readers receive HTTP 503 with a retry delay when the database cannot serve a feed. Unknown or revoked links still return HTTP 404.
+
 ## v1.3.1 — 2026-11-11
 
 Fixes for full-article feeds, XPath recipes, the visual selector and first starts, and a documentation site. Articles that always fail no longer use up every refresh's article requests, **Convert to XPath** converts the article selector and cleanup rules too, CSS left in an XPath selector is pointed out, pages pasted from Word open in the visual selector, startup says what to fix when it cannot write to the data directory, and the dashboard and `/metrics` answer while Chromium starts. The database stays at schema 6 and there is no new setting, so going back to v1.3.0 is an image swap.
