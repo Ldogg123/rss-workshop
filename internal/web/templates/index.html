@@ -37,6 +37,10 @@
 <label>Source<select name="source" aria-describedby="source-help"><option value="page">Web page</option><option value="feed">RSS or Atom feed</option></select></label>
 <p class="hint" id="source-help"></p>
 <label><span id="url-label">Page URL</span><input name="url" type="url" required placeholder="https://example.com/news"></label>
+<div id="discovery" hidden>
+<button id="discover-button" type="button" class="secondary" aria-controls="discover-results">Find feeds</button>
+<div id="discover-results" role="status" aria-live="polite"></div>
+</div>
 <div class="row"><label>Selector type<select name="type"><option value="css">CSS</option><option value="xpath">XPath</option></select></label><label>Refresh every (minutes)<input name="interval" type="number" value="15" min="1" max="10080" required></label></div>
 <label>Fetch mode<select name="mode" aria-describedby="fetch-mode-help"><option value="static">Static HTTP</option><option value="auto">Auto (render if no items)</option><option value="browser">Chromium</option><option value="flaresolverr">FlareSolverr (Cloudflare)</option></select></label>
 <p class="hint" id="fetch-mode-help"></p>

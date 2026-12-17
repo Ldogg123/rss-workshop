@@ -199,7 +199,49 @@ function requestSummary(){
  const own=(form.elements.user_agent?.value||'').trim(), language=(form.elements.accept_language?.value||'').trim();
  const label=$('#request-summary');if(label)label.textContent=(own?'Custom User-Agent':'Default User-Agent')+(language?', custom Accept-Language':'');
 }
+// Discovery is explicit: typing or pasting a URL never sends a request.
+const discoveryButton=$('#discover-button'), discoveryResults=$('#discover-results');
+let discoveryRequest;
+function clearDiscovery(){
+ discoveryRequest?.abort();discoveryRequest=null;
+ discoveryButton.disabled=false;discoveryResults.replaceChildren();
+}
+for(const input of [form.elements.url,form.elements.user_agent,form.elements.accept_language])input.addEventListener('input',clearDiscovery);
+window.addEventListener('rss-session-ended',clearDiscovery);
+discoveryButton.onclick=async()=>{
+ const fields=form.elements;
+ if(fields.source.disabled||fields.source.value!=='page'||!fields.url.reportValidity())return;
+ clearDiscovery();
+ const request=discoveryRequest=new AbortController();
+ discoveryButton.disabled=true;
+ discoveryResults.textContent='Checking the page for RSS and Atom links…';
+ try{
+  const {feeds:links}=await api('/discover','POST',{url:fields.url.value,user_agent:fields.user_agent.value,accept_language:fields.accept_language.value},request.signal);
+  if(request.signal.aborted)return;
+  discoveryResults.replaceChildren(node('p',links.length?'Choose a feed, then preview its stories before saving.':'No feed links found in the static HTML. You can still select articles visually or enter a feed URL directly.','hint'));
+  for(const link of links){
+   const choice=node('button',link.title?link.format+' · '+link.title:link.format,'quiet');
+   choice.type='button';
+   choice.append(node('span',link.url,'discovery-url'));
+   choice.onclick=()=>{
+    fields.url.value=link.url;
+    if(!fields.title.value.trim())fields.title.value=link.title;
+    fields.source.value='feed';
+    $('#preview').replaceChildren();
+    renderSource();
+    (fields.title.value?fields.url:fields.title).focus();
+   };
+   discoveryResults.append(choice);
+  }
+ }catch(error){
+  if(!request.signal.aborted)discoveryResults.textContent=error.message;
+ }finally{
+  if(discoveryRequest===request){discoveryButton.disabled=false;discoveryRequest=null;}
+ }
+};
 function renderSource(){
+ clearDiscovery();
+ $('#discovery').hidden=form.elements.source.disabled||form.elements.source.value!=='page';
  const feed=form.elements.source.value==='feed';
  $('#page-selectors').hidden=feed;form.elements.type.closest('label').hidden=feed;form.elements.mode.closest('label').hidden=feed;$('#fetch-mode-help').hidden=feed;
  // Hidden fields cannot be filled in, so they stop being required.
@@ -232,7 +274,7 @@ function help(){
 }
 $('#login-form').onsubmit=e=>{e.preventDefault();busy(e.submitter,async()=>{const out=await api('/login','POST',{password:$('#password').value});csrf=out.csrf;$('#password').value='';await showApp();});};
 $('#logout').onclick=()=>busy($('#logout'),async()=>{await api('/logout','POST',{});showLogin();});
-$('#new-feed').onclick=$('#empty-new').onclick=()=>openEditor();$('#close-editor').onclick=()=>$('#editor').hidden=true;form.elements.type.onchange=help;
+$('#new-feed').onclick=$('#empty-new').onclick=()=>openEditor();$('#close-editor').onclick=()=>{clearDiscovery();$('#editor').hidden=true;};form.elements.type.onchange=help;
 form.elements.full_selector.oninput=fullContentSummary;form.elements.cleanup.oninput=cleanupSummary;
 form.elements.source.onchange=renderSource;
 form.elements.user_agent.oninput=form.elements.accept_language.oninput=requestSummary;

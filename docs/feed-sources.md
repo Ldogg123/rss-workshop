@@ -2,6 +2,14 @@
 
 A site that already publishes an RSS or Atom feed needs no selectors. A **feed source** reads that feed's entries as its stories, and everything after extraction works as it does for a web page: [story filters](filtering.md) and [library filters](filtering.md#library-filters), [full article content](atom.md#full-article-content), [content cleanup](#content-cleanup), date settings, the feed's own User-Agent and Accept-Language, [diagnostics](operations.md#feed-diagnostics), and the private RSS and Atom links. Use one to drop sponsored or off-topic posts from a busy feed, to publish the whole article from a feed that carries only summaries, or to give a YouTube channel or a Mastodon account one private link with your own rules.
 
+## Find a feed on a website
+
+Choose **New feed**, leave **Source** set to **Web page**, enter a page URL and click **Find feeds**. Try the [demo newspaper](examples/demo-site/index.html). Select a result to fill in the feed URL and switch the draft to **RSS or Atom feed**. An empty name takes the advertised title if available. Choose **Preview items** to check the stories before saving.
+
+Discovery reads the static HTML once using your request settings. It lists up to 32 distinct RSS and Atom links advertised with `rel="alternate"` in the page head. It follows the page's redirects and resolves relative links against the final URL and the page's base address. It does not run JavaScript or fetch the listed feeds. Check the address before selecting a result, especially if it points to a different site.
+
+If the site advertises no feeds, continue with the visual editor or enter a known feed URL directly. To try discovery on an existing feed, choose **Duplicate** and set the copy's source to **Web page**.
+
 ## Set one up
 
 1. Choose **New feed**, then **Source → RSS or Atom feed**. The selectors, the visual selector, the fetch mode and the render settings disappear: the feed supplies every field.
